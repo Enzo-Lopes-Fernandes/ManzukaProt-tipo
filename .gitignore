@@ -1,0 +1,8 @@
+node_modules/
+dist/
+telas/
+*.zip
+/*.jpg
+frames.cjs
+update.cjs
+.env*

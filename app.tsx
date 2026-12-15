@@ -1,0 +1,945 @@
+import "./theme.css";
+import React, { useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  House,
+  CalendarPlus,
+  CalendarDays,
+  User,
+  Scissors,
+  ChevronRight,
+  ArrowLeft,
+  Users,
+  Settings,
+  Clock,
+  MapPin,
+  CheckCircle,
+  Plus,
+  Menu,
+} from "lucide-react";
+import {
+  day,
+  time,
+  stamp,
+  clients,
+  service,
+  staff,
+  states,
+  entry,
+  seed,
+  repo,
+  busy,
+  free,
+  Row,
+} from "./data";
+
+const date = (d: string) =>
+  new Date(d + "T12:00").toLocaleDateString("pt-BR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+const range = (a: number, b: number, k = 1) =>
+  Array.from(
+    { length: Math.max(0, Math.ceil((b - a) / k)) },
+    (_, i) => a + i * k,
+  );
+let db = repo.load(),
+  role = 0,
+  page = 0,
+  s = 0,
+  p = -1,
+  d = day(),
+  t = -1,
+  c = 0,
+  old = -1,
+  filter = -1,
+  query = "",
+  login = "",
+  toast = "",
+  timer: any,
+  edit = -1,
+  draft: any,
+  selected = -1;
+const labels = [
+  "Início",
+  "Agendar",
+  "Meus horários",
+  "Perfil",
+  "Agenda",
+  "Serviços",
+  "Equipe",
+  "Clientes",
+  "Ajustes",
+  "Profissional",
+  "Data e horário",
+  "Identificação",
+  "Confira a reserva",
+  "Reserva confirmada",
+  "Apresentação",
+  "Informações",
+  "Detalhes",
+];
+const icons = [
+  House,
+  CalendarPlus,
+  CalendarDays,
+  User,
+  CalendarDays,
+  Scissors,
+  Users,
+  Users,
+  Settings,
+];
+let signedIn = false;
+function App() {
+  function exitDemo() {
+    signedIn = false;
+    login = "";
+    p = -1;
+    go(0);
+  }
+
+  const [, render] = useState(0),
+    update = () => render((x) => x + 1);
+  const { team, services, rows, cfg: g } = db,
+    worker = role > 0,
+    nav = role === 2 ? [0, 4, 5, 6, 7, 8] : worker ? [0, 4] : [0, 1, 2, 3];
+  function go(i: number) {
+    toast = "";
+    page = i;
+    edit = -1;
+    query = "";
+    update();
+    window.scrollTo(0, 0);
+  }
+  function message(m: string) {
+    toast = m;
+    update();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      toast = "";
+      update();
+    }, 2500);
+  }
+  function save(i: number) {
+    repo.save(db);
+    go(i);
+    message("Alterações salvas");
+  }
+  function start(i = -2, j = -1) {
+    old = j;
+    c = rows[j]?.c ?? (worker ? 1 : 0);
+    t = -1;
+    if (!worker || d < day()) d = day();
+    if (!worker) p = -1;
+    s = i;
+    go(i === -2 ? 1 : i === -1 ? 10 : 9);
+  }
+  const btn = (name: string, click: () => void, cls = "", disabled = false) => (
+    <button key={name} className={cls} disabled={disabled} onClick={click}>
+      {name}
+    </button>
+  );
+  const indices = team.map((_, i) => i).filter((i) => p < 0 || i === p);
+  const available = (v: number) =>
+    indices.find((i) => free(db, d, v, i, s, old, worker));
+  const times = range(g.start, g.end, g.step);
+  const slots = page === 10 ? times.filter((v) => available(v) != null) : [];
+  const prof = page === 12 ? p : (available(t) ?? p);
+  const item =
+    s < 0
+      ? { ...service, name: "Bloqueio", price: 0, len: g.step }
+      : services[s];
+  const summary = (r: Row) => (
+    <article>
+      <small>
+        {date(r.d)} • {time(r.t)} – {time(r.t + r.len)}
+      </small>
+      <h2>{r.name}</h2>
+      {team[r.p]?.name} · {r.len} min
+      {r.s >= 0 && (
+        <p>
+          R$ {r.price} · Pagamento presencial
+          <br />
+          {clients[r.c]}
+        </p>
+      )}
+    </article>
+  );
+  function book() {
+    if (page !== 12) return;
+    const fresh = repo.load();
+    if (
+      prof < 0 ||
+      !free(fresh, d, t, prof, s, old, worker) ||
+      (old >= 0 && fresh.rows[old].status !== 0)
+    ) {
+      db = fresh;
+      t = -1;
+      go(10);
+      return message("Escolha outro horário");
+    }
+    db = fresh;
+    if (old >= 0) db.rows[old].status = 5;
+    db.rows.push(entry(d, t, prof, s, c, s < 0 ? 4 : 0, item));
+    p = prof;
+    filter = -1;
+    repo.save(db);
+    go(worker ? 4 : 13);
+  }
+  const calendar = (
+    <>
+      <label>
+        Data
+        <input
+          type="date"
+          min={worker ? "" : day()}
+          value={d}
+          onChange={(e) => {
+            if (e.target.value && (worker || e.target.value >= day())) {
+              d = e.target.value;
+              t = -1;
+              update();
+            }
+          }}
+        />
+      </label>
+      <section className="days">
+        {range(0, 7).map((i) => (
+          <button
+            key={i}
+            className={d === day(i) ? "active" : ""}
+            onClick={() => {
+              d = day(i);
+              t = -1;
+              update();
+            }}
+          >
+            {i ? date(day(i)).slice(0, 3) : "Hoje"}
+            <strong>{day(i).slice(-2)}</strong>
+          </button>
+        ))}
+      </section>
+    </>
+  );
+  const catalog = services.map(
+    (v, i) =>
+      v.on &&
+      (s !== -3 || page === 0 || team[p]?.skills.includes(i)) && (
+        <button
+          className="row"
+          key={i}
+          onClick={() => {
+            if (s === -3 && !worker) {
+              s = i;
+              go(10);
+            } else start(i);
+          }}
+        >
+          <i>
+            <Scissors />
+          </i>
+          <span>
+            {v.name}
+            <sub>
+              {v.len} min{page === 1 && " · " + v.desc}
+            </sub>
+          </span>
+          R$ {v.price}
+          <ChevronRight />
+        </button>
+      ),
+  );
+  const people = team.map(
+    (v, i) =>
+      v.on &&
+      (page !== 9 || v.skills.includes(s)) && (
+        <button
+          className="row"
+          key={i}
+          onClick={() => {
+            p = i;
+            if (page === 9) go(10);
+            else {
+              s = -3;
+              p = i;
+              old = -1;
+              c = 0;
+              d = day();
+              t = -1;
+              go(1);
+            }
+          }}
+        >
+          <i>{v.name[0]}</i>
+          <span>
+            {v.name}
+            <sub>Barbeiro</sub>
+          </span>
+          <ChevronRight />
+        </button>
+      ),
+  );
+  const info = (
+    <article>
+      <h2>Manzuka Barbershop</h2>
+      <p>
+        <MapPin /> São Luís · MA
+      </p>
+      <p>
+        <Clock /> {time(g.start)} às {time(g.end)} · pausa {time(g.pause)}–
+        {time(g.resume)}
+      </p>
+      <a
+        href="https://www.google.com/maps/search/?api=1&query=Manzuka+Barbershop+São+Luís+MA"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Buscar no mapa ↗
+      </a>
+      {btn("WhatsApp", () => message("Número da unidade a confirmar"))}
+    </article>
+  );
+  const sorted = rows
+    .map((r, j) => ({ ...r, j }))
+    .sort((a, b) => stamp(a.d, a.t) - stamp(b.d, b.t));
+  const future = (r: Row) => !r.status && stamp(r.d, r.t) > Date.now();
+  const card = (r: (typeof sorted)[number]) => (
+    <button
+      key={r.j}
+      className="row"
+      onClick={() => {
+        selected = r.j;
+        go(16);
+      }}
+    >
+      <small>{time(r.t)}</small>
+      <span>
+        {worker && r.s >= 0 ? clients[r.c] + " · " : ""}
+        {r.name}
+        <sub>
+          {date(r.d)} · {team[r.p].name} · {r.len} min
+        </sub>
+        <sub>{states[r.status]}</sub>
+      </span>
+      <ChevronRight />
+    </button>
+  );
+  function history(id: number) {
+    const list = sorted.filter((r) => r.c === id && r.s >= 0);
+    return [true, false].map((b) => {
+      const a = list.filter((r) => future(r) === b);
+      return (
+        <div key={String(b)}>
+          <h3>{b ? "Próximos horários" : "Histórico"}</h3>
+          {a.length ? (
+            (b ? a : a.reverse()).map(card)
+          ) : (
+            <p>Nenhum atendimento.</p>
+          )}
+        </div>
+      );
+    });
+  }
+  const pick = (
+    label: string,
+    options: string[],
+    value: number,
+    set: (n: number) => void,
+    all = false,
+  ) => (
+    <label>
+      {label}
+      <select
+        value={value}
+        onChange={(e) => {
+          set(+e.target.value);
+          update();
+        }}
+      >
+        {all && <option value="-1">Todos</option>}
+        {options.map((x, i) => (
+          <option key={i} value={i}>
+            {x}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const chooser = pick(
+    "Profissional",
+    team.map((a) => a.name),
+    p,
+    (n) => (p = n),
+    role === 2,
+  );
+  const today = sorted.filter((r) => indices.includes(r.p) && r.d === day()),
+    next = sorted.find((r) => indices.includes(r.p) && future(r));
+  const open = (i: number, v: number) => free(db, day(), v, i, -1, -1, true);
+  const capacity = indices.flatMap((i) =>
+    range(g.start, g.end)
+      .filter(
+        (v) =>
+          team[i].on &&
+          day() !== g.holiday &&
+          v >= team[i].start &&
+          v < team[i].end &&
+          (v < g.pause || v >= g.resume),
+      )
+      .map((v) =>
+        today.some((r) => busy(r) && r.p === i && r.t <= v && v < r.t + r.len),
+      ),
+  );
+  const r = rows[selected];
+  function change(status: number) {
+    if (confirm("Confirmar alteração deste horário?")) {
+      r.status = status;
+      save(worker ? 4 : 2);
+    }
+  }
+  const names: Record<string, string> = {
+    name: "Nome",
+    desc: "Descrição",
+    price: "Preço (R$)",
+    len: "Duração (min)",
+    start: "Início",
+    end: "Fim",
+    pause: "Início da pausa",
+    resume: "Fim da pausa",
+    step: "Grade (min)",
+    lead: "Antecedência (min)",
+    limit: "Prazo para cancelar (min)",
+    holiday: "Feriado",
+    on: "Ativo",
+  };
+  const list = page === 5 ? services : team;
+  function form() {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (
+            draft.start >= draft.end ||
+            draft.pause > draft.resume ||
+            (draft.name !== undefined && !draft.name.trim())
+          )
+            return message("Confira o nome e os horários");
+          if (page === 8) db.cfg = draft;
+          else list[edit] = draft;
+          save(page);
+        }}
+      >
+        {Object.keys(draft).map((k) => {
+          const type = ["start", "end", "pause", "resume"].includes(k)
+            ? "time"
+            : k === "holiday"
+              ? "date"
+              : typeof draft[k] === "number"
+                ? "number"
+                : k === "on"
+                  ? "checkbox"
+                  : "text";
+          return k === "skills" ? (
+            <fieldset key={k}>
+              <legend>Serviços</legend>
+              {services.map((a, i) => (
+                <label key={i}>
+                  <input
+                    type="checkbox"
+                    checked={draft.skills.includes(i)}
+                    onChange={(e) => {
+                      draft.skills = e.target.checked
+                        ? [...draft.skills, i]
+                        : draft.skills.filter((n: number) => n !== i);
+                      update();
+                    }}
+                  />
+                  {a.name}
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <label key={k}>
+              {names[k]}
+              <input
+                type={type}
+                required={!["on", "holiday", "desc"].includes(k)}
+                min={k === "step" ? 5 : k === "len" ? 1 : 0}
+                max={k === "step" ? 180 : undefined}
+                defaultChecked={type === "checkbox" ? draft[k] : undefined}
+                defaultValue={type === "time" ? time(draft[k]) : draft[k]}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  draft[k] =
+                    type === "time"
+                      ? +v.slice(0, 2) * 60 + +v.slice(3)
+                      : type === "number"
+                        ? +v
+                        : type === "checkbox"
+                          ? e.target.checked
+                          : v;
+                }}
+              />
+            </label>
+          );
+        })}
+        <button className="primary">Salvar</button>
+      </form>
+    );
+  }
+  function enter(i: number) {
+    signedIn = true;
+    login = "Conta de teste";
+    role = i;
+    p = i === 1 ? Math.max(0, p) : -1;
+    d = day();
+    filter = -1;
+    go(0);
+  }
+  function view() {
+    switch (page) {
+      case 0:
+        return worker ? (
+          <>
+            {chooser}
+            <h2>{date(day())}</h2>
+            <section className="metrics">
+              {Object.entries({
+                Atendimentos: today.filter((a) => busy(a) && a.s >= 0).length,
+                Concluídos: today.filter((a) => a.status === 1).length,
+                Cancelados: today.filter((a) => a.status === 2).length,
+                "Horários livres": indices.reduce(
+                  (n, i) => n + times.filter((v) => open(i, v)).length,
+                  0,
+                ),
+                Ocupação:
+                  Math.round(
+                    (capacity.filter(Boolean).length * 100) /
+                      (capacity.length || 1),
+                  ) + "%",
+                Disponíveis: indices.filter((i) =>
+                  times.some((v) => open(i, v)),
+                ).length,
+              }).map(([k, v]) => (
+                <article key={k}>
+                  <strong>{v}</strong>
+                  {k}
+                </article>
+              ))}
+            </section>
+            <h2>Próximo atendimento</h2>
+            {next ? card(next) : <p>Sem reservas futuras</p>}
+            {btn(
+              "Abrir agenda",
+              () => {
+                d = next?.d || day();
+                go(4);
+              },
+              "primary",
+            )}
+          </>
+        ) : (
+          <>
+            <div className="hero">
+              <small>
+                <MapPin /> São Luís • MA
+              </small>
+              <h1>
+                Agende seu
+                <br />
+                horário<span>.</span>
+              </h1>
+              <button className="primary" onClick={() => start()}>
+                <CalendarPlus /> Agendar agora
+              </button>
+            </div>
+            <div className="columns">
+              <div>
+                <h2>Serviços {btn("Ver todos →", () => go(1), "link")}</h2>
+                {catalog.slice(0, 3)}
+              </div>
+              <div>
+                <h2>Profissionais</h2>
+                {people}
+              </div>
+            </div>
+            {info}
+          </>
+        );
+      case 1:
+        return (
+          <>
+            {s === -3 && <p>Com {team[p]?.name}</p>}
+            {catalog}
+          </>
+        );
+      case 9:
+        return (
+          <>
+            {btn(
+              "Qualquer profissional disponível",
+              () => {
+                p = -1;
+                go(10);
+              },
+              "primary",
+            )}
+            {people}
+          </>
+        );
+      case 10:
+        return (
+          <>
+            <p>
+              {item.name} · {item.len} min ·{" "}
+              {team[p]?.name || "Qualquer profissional"}
+            </p>
+            {calendar}
+            {!slots.length && (
+              <p>Sem horários disponíveis. Escolha outra data.</p>
+            )}
+            {["Manhã", "Tarde", "Noite"].map((a, i) => (
+              <div key={a}>
+                <h3>{a}</h3>
+                <section>
+                  {times
+                    .filter((v) => (v < 720 ? 0 : v < 1080 ? 1 : 2) === i)
+                    .map((v) =>
+                      btn(
+                        time(v),
+                        () => {
+                          t = v;
+                          update();
+                        },
+                        v === t ? "active" : "",
+                        !slots.includes(v),
+                      ),
+                    )}
+                </section>
+              </div>
+            ))}
+            <footer>
+              {btn(
+                t < 0 ? "Selecione um horário" : "Continuar · " + time(t),
+                () => {
+                  p = prof;
+                  go(12);
+                },
+                "primary",
+                !slots.includes(t),
+              )}
+            </footer>
+          </>
+        );
+      case 11:
+        return (
+          <>
+            <p>Use uma conta fictícia, sem informar dados pessoais.</p>
+            {[
+              "Perfil demonstrativo",
+              "Entrar com Google",
+              "Entrar com e-mail",
+            ].map((x) =>
+              btn(x, () => {
+                login = x;
+                go(12);
+              }),
+            )}
+          </>
+        );
+      case 12:
+        return (
+          <>
+            {worker &&
+              s >= 0 &&
+              pick("Cliente fictício", clients, c, (n) => (c = n))}
+            {summary(entry(d, t, prof, s, c, 0, item))}
+            <footer>
+              {btn(
+                s < 0 ? "Confirmar bloqueio" : "Confirmar reserva",
+                book,
+                "primary",
+              )}
+            </footer>
+          </>
+        );
+      case 13:
+        return (
+          <>
+            <CheckCircle size={48} />
+            {summary(rows.at(-1)!)}
+            {btn("Meus horários", () => go(2), "primary")}
+            {btn("Sobre a barbearia", () => go(15))}
+            {btn("Voltar ao início", () => go(0))}
+          </>
+        );
+      case 15:
+        return info;
+      case 2:
+        return (
+          <>
+            {history(0)}
+            {btn("Novo agendamento", () => start(), "primary")}
+          </>
+        );
+      case 3:
+        return (
+          <>
+            <h2>{clients[0]}</h2>
+            <p>lucas@example.org · {login || "Visitante demo"}</p>
+            {btn("Sair", () => {
+              exitDemo();
+            })}
+            {history(0)}
+          </>
+        );
+      case 4:
+        return (
+          <>
+            {chooser}
+            {calendar}
+            {pick("Status", states, filter, (n) => (filter = n), true)}
+            {btn("+ Atendimento manual", () => start(), "primary")}
+            {btn("Bloquear horário", () => start(-1))}
+            {indices.map((i) => {
+              const a = sorted.filter(
+                (x) =>
+                  x.d === d && x.p === i && (filter < 0 || x.status === filter),
+              );
+              return (
+                <div key={i}>
+                  <h2>{team[i].name}</h2>
+                  {[...new Set([...times, ...a.map((x) => x.t)])]
+                    .sort((a, b) => a - b)
+                    .map((v) => (
+                      <React.Fragment key={v}>
+                        {a.filter((x) => x.t === v).map(card)}
+                        {(filter < 0 || filter === 6) &&
+                          free(db, d, v, i, -1, -1, true) && (
+                            <p>{time(v)} · Livre</p>
+                          )}
+                      </React.Fragment>
+                    ))}
+                </div>
+              );
+            })}
+          </>
+        );
+      case 16: {
+        const allowed =
+          worker || stamp(r.d, r.t) >= Date.now() + g.limit * 60000;
+        return (
+          <>
+            {summary(r)}
+            <h3>{states[r.status]}</h3>
+            {r.status === 0 ? (
+              <>
+                {worker && (
+                  <>
+                    {btn("Concluir", () => change(1), "primary")}
+                    {btn("Não compareceu", () => change(3))}
+                  </>
+                )}
+                {allowed ? (
+                  <>
+                    {btn("Reagendar", () => start(r.s, selected))}
+                    {btn("Cancelar reserva", () => change(2))}
+                  </>
+                ) : (
+                  <p>Prazo para alterações encerrado.</p>
+                )}
+              </>
+            ) : r.status === 4 ? (
+              btn("Desbloquear", () => change(2))
+            ) : (
+              r.s >= 0 && btn("Agendar novamente", () => start(r.s))
+            )}
+          </>
+        );
+      }
+      case 5:
+      case 6:
+        return edit >= 0 ? (
+          form()
+        ) : (
+          <>
+            {[...list, null].map((x, i) =>
+              btn(
+                x ? x.name + (x.on ? "" : " · Inativo") : "+ Cadastrar",
+                () => {
+                  edit = i;
+                  draft = { ...(x || (page === 5 ? service : staff)) };
+                  update();
+                },
+              ),
+            )}
+          </>
+        );
+      case 7:
+        return (
+          <>
+            <label>
+              Buscar cliente
+              <input
+                value={query}
+                onChange={(e) => {
+                  query = e.target.value;
+                  update();
+                }}
+              />
+            </label>
+            {clients.map(
+              (x, i) =>
+                x.toLowerCase().includes(query.toLowerCase()) && (
+                  <details key={i}>
+                    <summary>{x}</summary>
+                    {"cliente" + i + "@example.org"}
+                    {history(i)}
+                  </details>
+                ),
+            )}
+          </>
+        );
+      case 8:
+        return form();
+      case 14:
+        return (
+          <>
+            <p>
+              Troca de perfil exclusiva da demonstração. Dados locais e
+              fictícios.
+            </p>
+            {["Cliente", "Barbeiro", "Administrador"].map((x, i) =>
+              btn(x, () => enter(i), role === i ? "active" : ""),
+            )}
+            {btn("Sair da conta", exitDemo)}
+            {btn("Reiniciar agendamento", () => {
+              enter(0);
+              start();
+            })}
+            {btn("Restaurar dados originais", () => {
+              if (confirm("Apagar alterações da demonstração?")) {
+                db = seed();
+                repo.save(db);
+                login = "";
+                enter(0);
+              }
+            })}
+          </>
+        );
+    }
+  }
+  if (!signedIn)
+    return (
+      <main className="gate">
+        <div className="cover">
+          <img src="/logo.webp" alt="Manzuka Barbershop" />
+          <b>
+            <MapPin />
+            São Luís · MA
+          </b>
+        </div>
+        <div className="panel">
+          <small>Contas de teste</small>
+          <h1>Como quer entrar?</h1>
+          <p>Escolha um perfil para explorar a Manzuka.</p>
+          {["Cliente", "Barbeiro", "Administrador"].map((x, j) => {
+            const Icon = [User, Scissors, Settings][j];
+            return (
+              <button key={x} className="account" onClick={() => enter(j)}>
+                <i>
+                  <Icon />
+                </i>
+                <span>
+                  {x}
+                  <sub>
+                    {
+                      [
+                        clients[0] + " · Agendar um horário",
+                        team[0].name + " · Ver minha agenda",
+                        "Gerenciar a barbearia",
+                      ][j]
+                    }
+                  </sub>
+                </span>
+                <ChevronRight />
+              </button>
+            );
+          })}
+          <aside>Ambiente de teste · Reservas fictícias</aside>
+        </div>
+      </main>
+    );
+  return (
+    <>
+      <header>
+        <img src="/logo.webp" alt="Manzuka Barbershop" />
+        <button onClick={() => go(14)}>
+          <Menu /> Demo · {["Cliente", "Barbeiro", "Admin"][role]}
+        </button>
+      </header>
+      <main>
+        <aside>Protótipo demonstrativo · Dados e reservas fictícios</aside>
+        {(page > 0 || worker) && (
+          <h1>
+            {page > 0 && (
+              <button
+                aria-label="Voltar"
+                onClick={() =>
+                  go(
+                    edit >= 0
+                      ? page
+                      : page === 16
+                        ? worker
+                          ? 4
+                          : 2
+                        : page === 9
+                          ? 1
+                          : page === 10 && s >= 0
+                            ? 9
+                            : page === 11
+                              ? 10
+                              : page === 12
+                                ? 10
+                                : 0,
+                  )
+                }
+              >
+                <ArrowLeft />
+              </button>
+            )}
+            {page
+              ? labels[page]
+              : role === 1
+                ? "Olá, " + team[p]?.name
+                : "Visão geral"}
+          </h1>
+        )}
+        {view()}
+      </main>
+      {![10, 12].includes(page) && (
+        <nav>
+          {nav.map((i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={i}
+                className={page === i ? "current" : ""}
+                onClick={() => {
+                  if (i === 8) draft = { ...g };
+                  i === 1 ? start() : go(i);
+                }}
+              >
+                <Icon />
+                {i === 8 ? "Ajustes" : labels[i]}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+      {toast && <output>{toast}</output>}
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
