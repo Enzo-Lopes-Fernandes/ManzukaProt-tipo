@@ -1,5 +1,5 @@
-## Entrada atualizada
-Selecione Cliente, Barbeiro ou Administrador na entrada. Sem senha. Para voltar à tela de contas use Demo e Sair da conta. Após atualizar escolha novamente o perfil. A identificação já ocorre na entrada. A imagem do poste é um detalhe do vídeo fornecido, sem identificação de unidade.
+﻿## Entrada atualizada
+Abra “Ver contas de teste” para consultar os e-mails e senhas fictícios. Entre com as credenciais do perfil desejado. Para trocar, use Demo → Sair da conta. Atualizar a página encerra a sessão de demonstração.
 
 ﻿# Manzuka | apresentação de 17/12/2026
 
@@ -23,3 +23,4 @@ Com Chrome instalado, rode npm run build e npm exec vite preview em um terminal 
 
 ## Evolução
 Separar as telas de app.tsx em módulos por perfil. Trocar repo de data.ts por um serviço assíncrono Supabase. Modelar clientes, profissionais, serviços, escalas e reservas com IDs estáveis, histórico de preços e datas timestamptz. Usar Auth e políticas RLS por perfil. Revalidar no servidor e reservar em transação com restrição de exclusão PostgreSQL para intervalos ativos do mesmo profissional.
+

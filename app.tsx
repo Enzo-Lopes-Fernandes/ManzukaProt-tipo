@@ -1,4 +1,4 @@
-import "./theme.css";
+﻿import "./theme.css";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -91,8 +91,14 @@ const icons = [
   Users,
   Settings,
 ];
+const accounts = [
+  { label: "Cliente", email: "cliente@manzuka.test", password: "Cliente123!" },
+  { label: "Barbeiro", email: "barbeiro@manzuka.test", password: "Barbeiro123!" },
+  { label: "Administrador", email: "admin@manzuka.test", password: "Admin123!" },
+];
 let signedIn = false;
 function App() {
+  const [error, setError] = useState("");
   function exitDemo() {
     signedIn = false;
     login = "";
@@ -254,6 +260,7 @@ function App() {
   const people = team.map(
     (v, i) =>
       v.on &&
+      (role !== 1 || i === 0) &&
       (page !== 9 || v.skills.includes(s)) && (
         <button
           className="row"
@@ -367,7 +374,7 @@ function App() {
       </select>
     </label>
   );
-  const chooser = pick(
+  const chooser = role === 1 ? <p>{team[0].name}</p> : pick(
     "Profissional",
     team.map((a) => a.name),
     p,
@@ -490,9 +497,15 @@ function App() {
   }
   function enter(i: number) {
     signedIn = true;
-    login = "Conta de teste";
+    login = accounts[i].email;
+    setError("");
+    c = 0;
+    old = -1;
+    selected = -1;
+    s = 0;
+    t = -1;
     role = i;
-    p = i === 1 ? Math.max(0, p) : -1;
+    p = i === 1 ? 0 : -1;
     d = day();
     filter = -1;
     go(0);
@@ -570,7 +583,7 @@ function App() {
       case 9:
         return (
           <>
-            {btn(
+            {role !== 1 && btn(
               "Qualquer profissional disponível",
               () => {
                 p = -1;
@@ -625,22 +638,6 @@ function App() {
             </footer>
           </>
         );
-      case 11:
-        return (
-          <>
-            <p>Use uma conta fictícia, sem informar dados pessoais.</p>
-            {[
-              "Perfil demonstrativo",
-              "Entrar com Google",
-              "Entrar com e-mail",
-            ].map((x) =>
-              btn(x, () => {
-                login = x;
-                go(12);
-              }),
-            )}
-          </>
-        );
       case 12:
         return (
           <>
@@ -680,7 +677,7 @@ function App() {
         return (
           <>
             <h2>{clients[0]}</h2>
-            <p>lucas@example.org · {login || "Visitante demo"}</p>
+            <p>{login}</p>
             {btn("Sair", () => {
               exitDemo();
             })}
@@ -799,24 +796,13 @@ function App() {
       case 14:
         return (
           <>
-            <p>
-              Troca de perfil exclusiva da demonstração. Dados locais e
-              fictícios.
-            </p>
-            {["Cliente", "Barbeiro", "Administrador"].map((x, i) =>
-              btn(x, () => enter(i), role === i ? "active" : ""),
-            )}
+            <p>Conta de teste: {login}</p>
             {btn("Sair da conta", exitDemo)}
-            {btn("Reiniciar agendamento", () => {
-              enter(0);
-              start();
-            })}
-            {btn("Restaurar dados originais", () => {
+            {role === 2 && btn("Restaurar dados originais", () => {
               if (confirm("Apagar alterações da demonstração?")) {
                 db = seed();
                 repo.save(db);
-                login = "";
-                enter(0);
+                exitDemo();
               }
             })}
           </>
@@ -834,33 +820,25 @@ function App() {
           </b>
         </div>
         <div className="panel">
-          <small>Contas de teste</small>
-          <h1>Como quer entrar?</h1>
-          <p>Escolha um perfil para explorar a Manzuka.</p>
-          {["Cliente", "Barbeiro", "Administrador"].map((x, j) => {
-            const Icon = [User, Scissors, Settings][j];
-            return (
-              <button key={x} className="account" onClick={() => enter(j)}>
-                <i>
-                  <Icon />
-                </i>
-                <span>
-                  {x}
-                  <sub>
-                    {
-                      [
-                        clients[0] + " · Agendar um horário",
-                        team[0].name + " · Ver minha agenda",
-                        "Gerenciar a barbearia",
-                      ][j]
-                    }
-                  </sub>
-                </span>
-                <ChevronRight />
-              </button>
-            );
-          })}
-          <aside>Ambiente de teste · Reservas fictícias</aside>
+          <h1>Entrar na Manzuka</h1>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const email = String(data.get("email")).trim().toLowerCase();
+            const index = accounts.findIndex(account =>
+              account.email === email && account.password === data.get("password"));
+            if (index < 0) setError("E-mail ou senha incorretos.");
+            else enter(index);
+          }}>
+            <label>E-mail<input type="email" name="email" autoComplete="username" required /></label>
+            <label>Senha<input type="password" name="password" autoComplete="current-password" required /></label>
+            {error && <p role="alert">{error}</p>}
+            <button className="primary" type="submit">Entrar</button>
+          </form>
+          <details><summary>Ver contas de teste</summary>
+            {accounts.map(account => <p key={account.email}><strong>{account.label}</strong><br/>
+              {account.email}<br/>Senha: {account.password}</p>)}
+          </details>          <aside>Ambiente de teste · Reservas fictícias</aside>
         </div>
       </main>
     );
@@ -938,3 +916,4 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+
