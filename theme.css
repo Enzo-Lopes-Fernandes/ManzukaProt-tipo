@@ -305,3 +305,62 @@ nav .current {
 }
 
 @media(max-width:759px){.hero{background-image:linear-gradient(90deg,#203631 44%,transparent 78%),url(/shop.webp)}}
+
+/* Página inicial do cliente */
+body:has(.landing-header) {
+  padding-left: 0;
+  background: #18181a;
+  color: #fafafa;
+}
+.landing-header, .landing-header + main {
+  --gutter: max(5vw, calc((100vw - 1220px) / 2));
+  max-width: none;
+  padding-inline: var(--gutter);
+}
+.landing-header { background: #090909; gap: 12px; }
+.landing-header img { margin-right: auto; }
+.landing-header button, .landing-links a { background: transparent; color: white; }
+.landing-links { display: flex; align-items: center; gap: 25px; margin-right: auto; }
+.landing-links a, .landing-links button { border: none; text-decoration: none; border-radius: 0; }
+.landing-links a:first-child { border-bottom: 3px solid #ffc439; }
+.landing-header .demo-label { display: none; }
+.landing-header + main { display: flex; flex-direction: column; }
+.landing-header + main > aside { order: 2; color: #bbb; }
+.landing-header + main .hero {
+  margin-inline: calc(-1 * var(--gutter));
+  padding: clamp(45px,5vw,78px) var(--gutter);
+  border-radius: 0;
+  background: linear-gradient(90deg,#080808 23%,#080808de 40%,transparent 67%), url(/hero.jpg) right center / auto 110% no-repeat, #080808;
+}
+.hero small { letter-spacing: .16em; font-weight: 800; }
+.landing-header + main .hero h1 { text-transform: none; font-size: clamp(54px,6vw,94px); line-height: 1.02; color: white; }
+.landing-header + main .hero button { background: #ffc439; color: #111; font-size: 19px; padding-inline: 26px; }
+#servicos { padding-block: 22px; }
+#servicos h2 { font: 800 clamp(24px,2.6vw,38px) "Manrope Variable",sans-serif; margin: 0 0 14px; }
+.service-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+.service-grid button { margin: 0; padding: 8px; gap: 16px; justify-content: flex-start; background: #19191b; border: 1px solid #999; color: white; font-size: clamp(17px,1.7vw,24px); }
+.service-grid img { width: 27%; aspect-ratio: 1.12; object-fit: cover; border-radius: 5px; }
+.service-grid span { margin-left: auto; margin-right: 7px; }
+body:has(.landing-header) nav { background: black; color: white; }
+body:has(.landing-header) nav button { background: transparent; color: white; }
+body:has(.landing-header) nav .current { color: #ffc439; }
+@media(min-width:760px) {
+  body:has(.landing-header) nav { position: static; width: 100%; flex-direction: row; justify-content: center; padding: 10px; }
+  body:has(.landing-header) nav button { width: auto; }
+  .landing-header + main { padding-bottom: 24px; }
+}
+@media(max-width:759px) {
+  .landing-links, .bookings span { display: none; }
+  .landing-header { height: 58px; }
+  .landing-header button { border: 0; }
+  .landing-header + main .hero {
+    padding-top: clamp(205px,60vw,370px);
+    padding-bottom: 16px;
+    background: linear-gradient(0deg,#080808 0%,#080808d9 19%,transparent 58%), url(/hero.jpg) 63% top / auto 86% no-repeat,#080808;
+  }
+  .landing-header + main .hero h1 { font-size: clamp(42px,10vw,64px); margin: 6px 0 18px; }
+  .landing-header + main .hero button { width: 100%; }
+  .service-grid { grid-template-columns: 1fr; gap: 9px; }
+  .service-grid img { width: 65px; height: 52px; }
+}
+.landing-header + main > article { color: var(--ink); }

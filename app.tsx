@@ -541,29 +541,22 @@ function App() {
           </>
         ) : (
           <>
-            <div className="hero">
-              <small>
-                <MapPin /> São Luís • MA
-              </small>
-              <h1>
-                Agende seu
-                <br />
-                horário<span>.</span>
-              </h1>
-              <button className="primary" onClick={() => start()}>
-                <CalendarPlus /> Agendar agora
-              </button>
-            </div>
-            <div className="columns">
-              <div>
-                <h2>Serviços {btn("Ver todos →", () => go(1), "link")}</h2>
-                {catalog.slice(0, 3)}
+            <section className="hero">
+              <small>SÃO LUÍS • MA</small>
+              <h1>Seu corte,<br />no seu horário<span>.</span></h1>
+              <button className="primary" onClick={() => start()}>Agendar horário ↗</button>
+            </section>
+            <section id="servicos">
+              <h2>Escolha o serviço</h2>
+              <div className="service-grid">
+                {services.map((v, i) => v.on && (
+                  <button key={i} onClick={() => start(i)}>
+                    <img alt="" src={"/" + (["corte", "barba", "combo"][i] || "corte") + ".jpg"} />
+                    {v.name}<span aria-hidden="true">→</span>
+                  </button>
+                ))}
               </div>
-              <div>
-                <h2>Profissionais</h2>
-                {people}
-              </div>
-            </div>
+            </section>
             {info}
           </>
         );
@@ -873,10 +866,12 @@ function App() {
     );
   return (
     <>
-      <header>
+      <header id="top" className={!worker && page === 0 ? "landing-header" : undefined}>
         <img src="/logo.webp" alt="Manzuka Barbershop" />
-        <button onClick={() => go(14)}>
-          <Menu /> Demo · {["Cliente", "Barbeiro", "Admin"][role]}
+        {!worker && page === 0 && <div className="landing-links"><a href="#top">Início</a><a href="#servicos">Serviços</a><button onClick={() => go(15)}>Localização</button></div>}
+        {!worker && page === 0 && <button className="bookings" aria-label="Meus agendamentos" onClick={() => go(2)}><CalendarDays/><span>Meus agendamentos</span></button>}
+        <button aria-label="Menu da demonstração" onClick={() => go(14)}>
+          <Menu /><span className="demo-label">Demo · {["Cliente", "Barbeiro", "Admin"][role]}</span>
         </button>
       </header>
       <main>
