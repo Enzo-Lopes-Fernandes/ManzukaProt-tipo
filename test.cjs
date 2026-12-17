@@ -1,4 +1,4 @@
-﻿const { chromium } = require("playwright-core"),
+const { chromium } = require("playwright-core"),
   sharp = require("sharp"),
   fs = require("fs");
 (async () => {
@@ -109,7 +109,7 @@
       await click(h);
     }
     await reserve();
-    if (!(await p.getByText("14:00", { exact: true }).isDisabled()))
+    if (!(await p.locator(".time-grid button").filter({hasText:"14:00"}).isDisabled()))
       throw Error("block");
     await confirmSlot("11:00");
     await click("Reagendar");
@@ -121,7 +121,7 @@
     await click("Início");
     await reserve();
     for (const h of ["11:00", "15:00"])
-      if (await p.getByText(h, { exact: true }).isDisabled())
+      if (await p.locator(".time-grid button").filter({hasText:h}).isDisabled())
         throw Error("release");
     await p.evaluate(() => localStorage.clear());
   }

@@ -1,4 +1,4 @@
-﻿import "./theme.css";
+import "./theme.css";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -8,6 +8,7 @@ import {
   User,
   Scissors,
   ChevronRight,
+  Eye, EyeOff, Check,
   ArrowLeft,
   Users,
   Settings,
@@ -99,6 +100,10 @@ const accounts = [
 let signedIn = false;
 function App() {
   const [error, setError] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [recovery, setRecovery] = useState(false);
+  const [requested, setRequested] = useState(false);
+  const [preferred, setPreferred] = useState(0);
   const [, refreshClock] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => refreshClock(value => value + 1), 60000);
@@ -311,20 +316,22 @@ function App() {
       </div>
     </article>
   );
+  const homeService = services[preferred]?.on ? preferred : services.findIndex(v => v.on);
   function nextSlots() {
     const upcoming = [];
-    for (let offset = 0; offset < g.limit && upcoming.length < 3; offset++) {
+    for (let offset = 0; offset < 60 && upcoming.length < 3; offset++) {
       const dateKey = day(offset);
       for (const minute of times) {
-        const serviceIndex = services.findIndex((_, serviceIndex) =>
-          team.some((_, barber) => free(db, dateKey, minute, barber, serviceIndex)));
-        if (serviceIndex < 0) continue;
+        if (homeService < 0) break;
+        const barber = team.findIndex((_, i) => free(db, dateKey, minute, i, homeService));
+        if (barber < 0) continue;
         upcoming.push(<button key={dateKey + minute} onClick={() => {
-          start(serviceIndex);
+          start(homeService);
           d = dateKey;
+          p = barber;
           t = minute;
           go(10);
-        }}><strong>{time(minute)}</strong><span>{offset ? date(dateKey) : "Hoje"} · {services[serviceIndex].name}</span></button>);
+        }}><strong>{time(minute)}</strong><span>{offset ? date(dateKey) : "Hoje"} · {team[barber].name}</span></button>);
         if (upcoming.length === 3) break;
       }
     }
@@ -518,6 +525,8 @@ function App() {
     );
   }
   function enter(i: number) {
+    setVisible(false);
+    setPreferred(0);
     signedIn = true;
     login = accounts[i].email;
     setError("");
@@ -581,18 +590,22 @@ function App() {
               <h1>Seu corte,<br />no seu horário<span>.</span></h1>
               <button className="primary" onClick={() => start()}>Agendar horário ↗</button>
             </section>
-            <section id="servicos">
-              <h2>Escolha o serviço</h2>
+            <section id="servicos" className="booking-panel">
+              <h2>Escolha os serviços</h2>
               <div className="service-grid">
                 {services.map((v, i) => v.on && (
-                  <button key={i} onClick={() => start(i)}>
+                  <button key={i} aria-pressed={homeService === i} onClick={() => setPreferred(i)}>
                     <img alt="" src={"/" + (["corte", "barba", "combo"][i] || "corte") + ".jpg"} />
-                    {v.name}<span aria-hidden="true">→</span>
+                    <span>{v.name}<sub>{v.len} min · R$ {v.price}</sub></span>{homeService === i && <Check aria-hidden="true" />}
                   </button>
                 ))}
               </div>
             </section>
-            <section><h2>Próximos horários disponíveis</h2><div className="upcoming">{nextSlots()}</div></section>
+            <section className="booking-panel"><h2>Horários disponíveis</h2>
+              {homeService >= 0 && <p>{services[homeService].name} · {services[homeService].len} minutos</p>}
+              <div className="upcoming">{nextSlots()}</div>
+              {homeService >= 0 && btn("Ver outras datas e profissionais", () => start(homeService), "more-times")}
+            </section>
             {info}
           </>
         );
@@ -631,20 +644,16 @@ function App() {
             {["Manhã", "Tarde", "Noite"].map((a, i) => (
               <div key={a}>
                 <h3>{a}</h3>
-                <section>
+                <section className="time-grid">
                   {times
                     .filter((v) => (v < 720 ? 0 : v < 1080 ? 1 : 2) === i)
-                    .map((v) =>
-                      btn(
-                        time(v),
-                        () => {
-                          t = v;
-                          update();
-                        },
-                        v === t ? "active" : "",
-                        !slots.includes(v),
-                      ),
-                    )}
+                    .map(v => {
+                      const barber = available(v);
+                      return <button key={v} disabled={barber == null} aria-pressed={t === v && barber != null}
+                        className={v === t ? "active" : ""} onClick={() => { t = v; update(); }}>
+                        <span>{time(v)}</span><sub>{barber == null ? "Indisponível" : team[barber].name}</sub>
+                      </button>;
+                    })}
                 </section>
               </div>
             ))}
@@ -839,9 +848,10 @@ function App() {
           <img src="/logo.webp" alt="Manzuka Barbershop" />
         </div>
         <div className="panel">
-          <h1>Entrar na Manzuka</h1>
+          <h1>{recovery ? "Recuperar senha" : "Entrar na Manzuka"}</h1>
           <form onSubmit={(event) => {
             event.preventDefault();
+            if (recovery) { setRequested(true); return; }
             const data = new FormData(event.currentTarget);
             const email = String(data.get("email")).trim().toLowerCase();
             const index = accounts.findIndex(account =>
@@ -850,10 +860,18 @@ function App() {
             else enter(index);
           }}>
             <label>E-mail<input type="email" name="email" autoComplete="username" required /></label>
-            <label>Senha<input type="password" name="password" autoComplete="current-password" required /></label>
+            {!recovery && <>
+              <label htmlFor="password">Senha</label>
+              <div className="password-field"><input id="password" type={visible ? "text" : "password"} name="password" autoComplete="current-password" required />
+                <button type="button" aria-label={visible ? "Ocultar senha" : "Mostrar senha"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff /> : <Eye />}</button>
+              </div>
+              <button type="button" className="auth-link" onClick={() => { setRecovery(true); setError(""); setVisible(false); }}>Esqueci minha senha</button>
+            </>}
+            {requested && <p role="status">Solicitação simulada. Nenhum e-mail foi enviado e sua senha continua a mesma.</p>}
             {error && <p role="alert">{error}</p>}
-            <button className="primary" type="submit">Entrar</button>
+            <button className="primary" type="submit">{recovery ? "Solicitar recuperação" : "Entrar"}</button>
           </form>
+          {recovery ? <button className="auth-link" onClick={() => { setRecovery(false); setRequested(false); }}>Voltar ao login</button> : <button className="google-login" onClick={() => enter(0)}><img src="/google.webp" alt="" />Continuar com Google</button>}
         </div>
       </main>
     );
