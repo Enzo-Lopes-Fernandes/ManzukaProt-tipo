@@ -204,6 +204,13 @@ function App() {
     repo.save(db);
     go(worker ? 4 : 13);
   }
+  const dayOffset = Math.round((stamp(d, 0) - stamp(day(), 0)) / 86400000);
+  const weekOffset = Math.floor(dayOffset / 7) * 7;
+  function selectDate(value: string) {
+    d = value;
+    t = -1;
+    update();
+  }
   const calendar = (
     <>
       <label>
@@ -214,22 +221,23 @@ function App() {
           value={d}
           onChange={(e) => {
             if (e.target.value && (worker || e.target.value >= day())) {
-              d = e.target.value;
-              t = -1;
-              update();
+              selectDate(e.target.value);
             }
           }}
         />
       </label>
+      <div className="week-tools">
+        <button aria-label="Semana anterior" disabled={!worker && weekOffset <= 0} onClick={() => selectDate(day(dayOffset - 7))}><ArrowLeft /></button>
+        <strong>{date(day(weekOffset))} – {date(day(weekOffset + 6))}</strong>
+        <button aria-label="Próxima semana" onClick={() => selectDate(day(dayOffset + 7))}><ArrowLeft style={{transform:"rotate(180deg)"}} /></button>
+      </div>
       <section className="days">
-        {range(0, 7).map((i) => (
+        {range(weekOffset, weekOffset + 7).map((i) => (
           <button
             key={i}
             className={d === day(i) ? "active" : ""}
             onClick={() => {
-              d = day(i);
-              t = -1;
-              update();
+              selectDate(day(i));
             }}
           >
             {i ? date(day(i)).slice(0, 3) : "Hoje"}
@@ -546,12 +554,22 @@ function App() {
       case 0:
         return worker ? (
           <>
-            {chooser}
-            <h2>{date(day())}</h2>
+            {role === 2 && chooser}
+            <p className="dashboard-date">{date(day())}</p>
+            <article className="next-visit">
+              <small>Próximo atendimento</small>
+              {next ? <>
+                <h2>{clients[next.c]}</h2>
+                <strong>{time(next.t)} – {time(next.t + next.len)}</strong>
+                <p>{date(next.d)} · {next.name} · {next.len} min{role === 2 && " · " + team[next.p].name}</p>
+                {btn("Ver detalhes", () => { selected = next.j; go(16); })}
+              </> : <p>Nenhum atendimento agendado para os próximos horários.</p>}
+            </article>
             <section className="metrics">
               {Object.entries({
-                Atendimentos: today.filter((a) => busy(a) && a.s >= 0).length,
+                Agendados: today.filter((a) => busy(a) && a.s >= 0).length,
                 Concluídos: today.filter((a) => a.status === 1).length,
+                Restantes: today.filter(a => a.s >= 0 && a.status === 0).length,
                 Cancelados: today.filter((a) => a.status === 2).length,
                 "Horários livres": indices.reduce(
                   (n, i) => n + times.filter((v) => open(i, v)).length,
@@ -566,14 +584,12 @@ function App() {
                   times.some((v) => open(i, v)),
                 ).length,
               }).map(([k, v]) => (
-                <article key={k}>
+                <article key={k} data-metric={k}>
                   <strong>{v}</strong>
                   {k}
                 </article>
               ))}
             </section>
-            <h2>Próximo atendimento</h2>
-            {next ? card(next) : <p>Sem reservas futuras</p>}
             {btn(
               "Abrir agenda",
               () => {
@@ -722,15 +738,17 @@ function App() {
             {chooser}
             {calendar}
             {pick("Status", states, filter, (n) => (filter = n), true)}
+            <div className="agenda-actions">
             {btn("+ Atendimento manual", () => start(), "primary")}
             {btn("Bloquear horário", () => start(-1))}
+            </div>
             {indices.map((i) => {
               const a = sorted.filter(
                 (x) =>
                   x.d === d && x.p === i && (filter < 0 || x.status === filter),
               );
               return (
-                <div key={i}>
+                <div className="agenda-timeline" key={i}>
                   <h2>{team[i].name}</h2>
                   {[...new Set([...times, ...a.map((x) => x.t)])]
                     .sort((a, b) => a - b)
@@ -739,7 +757,7 @@ function App() {
                         {a.filter((x) => x.t === v).map(card)}
                         {(filter < 0 || filter === 6) &&
                           free(db, d, v, i, -1, -1, true) && (
-                            <p>{time(v)} · Livre</p>
+                            <p className="free-row"><time>{time(v)}</time><span>Livre</span></p>
                           )}
                       </React.Fragment>
                     ))}

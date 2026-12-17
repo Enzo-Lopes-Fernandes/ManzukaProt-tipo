@@ -423,3 +423,25 @@ button:not(:disabled):active { transform:translateY(1px); }
 @media(max-width:849px) {
   .gate .panel { margin:0 auto; padding-top:clamp(24px,5vh,42px); }
 }
+
+.dashboard-date { margin-top:-10px; }
+.next-visit { border:1px solid var(--gold); padding:clamp(16px,3vw,24px); background:linear-gradient(130deg,#30291c,#1b1b1e 70%); }
+.next-visit small { color:var(--gold); font-weight:800; }
+.next-visit h2 { margin:8px 0 0; min-height:0; font-size:30px; }
+.next-visit > strong { color:var(--gold); font-size:20px; }
+.next-visit button { margin-bottom:0; }
+.metrics { margin:14px 0; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.metrics article { font-size:clamp(12px,2vw,14px); padding:clamp(8px,2vw,14px); }
+.metrics article[data-metric="Agendados"] { background:#30291d; color:#ffd068; }
+.metrics article[data-metric="Concluídos"] { background:#1e3027; color:#90e6ac; }
+.metrics article[data-metric="Restantes"] { background:#352426; color:#ffaaaa; }
+.week-tools,.agenda-actions { display:flex; align-items:center; gap:8px; }
+.week-tools { justify-content:space-between; }
+.week-tools strong { text-align:center; font-size:14px; }
+.week-tools button { width:44px; flex:none; }
+.days button.active { color:#13100b; }
+.agenda-actions button { flex:1; min-height:48px; }
+.agenda-timeline .row { border-left:3px solid var(--gold); }
+.free-row { display:flex; align-items:center; margin:6px 0; gap:12px; }
+.free-row time { font:600 18px Oswald,sans-serif; color:var(--ink); min-width:48px; }
+.free-row span { flex:1; border:1px dashed var(--line); border-radius:10px; padding:10px 12px; }
