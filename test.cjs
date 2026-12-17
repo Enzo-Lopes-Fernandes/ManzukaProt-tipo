@@ -43,7 +43,7 @@
     }
     await signIn("Cliente");
     await snap("inicio");
-    await click("Agendar agora");
+    await p.getByRole("button", {name:/Agendar horário/}).click();
     await snap("servicos");
     await p.locator(".row").first().click();
     await snap("profissional");
@@ -61,7 +61,7 @@
     await signIn("Cliente");
     await click("Meus horários");
     await snap("reservas");
-    await click("Demo · Cliente");
+    await p.getByLabel("Menu da conta").click();
     await click("Sair da conta"); await signIn("Barbeiro");
     await snap("barbeiro");
     await click("Agenda");
@@ -74,11 +74,11 @@
     await snap("detalhes");
     p.once("dialog", (a) => a.accept());
     await click("Concluir");
-    await click("Demo · Barbeiro");
+    await p.getByLabel("Menu da conta").click();
     await click("Sair da conta"); await signIn("Cliente");
     await click("Meus horários");
     if ((await p.getByText("Concluído").count()) < 2) throw Error("status");
-    await click("Demo · Cliente");
+    await p.getByLabel("Menu da conta").click();
     await click("Sair da conta"); await signIn("Admin");
     await snap("admin");
     for (let n of ["Serviços", "Equipe", "Clientes", "Ajustes"]) {
@@ -92,10 +92,10 @@
     await click("Continuar · 14:00");
     await click("Confirmar bloqueio");
     await p.locator(".row").getByText("Bloqueado").first().waitFor();
-    await click("Demo · Admin");
+    await p.getByLabel("Menu da conta").click();
     await click("Sair da conta"); await signIn("Cliente");
     async function reserve() {
-      await click("Agendar agora");
+      await p.getByRole("button", {name:/Agendar horário/}).click();
       await p.locator(".row").first().click();
       await p.locator(".row").first().click();
       await p.locator(".days button").nth(1).click();

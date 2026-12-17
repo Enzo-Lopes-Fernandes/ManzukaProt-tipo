@@ -1,5 +1,5 @@
 ﻿import "./theme.css";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   House,
@@ -76,7 +76,7 @@ const labels = [
   "Identificação",
   "Confira a reserva",
   "Reserva confirmada",
-  "Apresentação",
+  "Minha conta",
   "Informações",
   "Detalhes",
 ];
@@ -99,6 +99,11 @@ const accounts = [
 let signedIn = false;
 function App() {
   const [error, setError] = useState("");
+  const [, refreshClock] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => refreshClock(value => value + 1), 60000);
+    return () => clearInterval(timer);
+  }, []);
   function exitDemo() {
     signedIn = false;
     login = "";
@@ -288,26 +293,43 @@ function App() {
         </button>
       ),
   );
+  const minute = Math.floor((Date.now() - stamp(day(), 0)) / 60000);
+  const isOpen = day() !== g.holiday && minute >= g.start && minute < g.end &&
+    (minute < g.pause || minute >= g.resume);
+  const status = <span className={"shop-status" + (isOpen ? " open" : "")}>{isOpen ? "Aberto agora" : "Fechado agora"}</span>;
   const info = (
-    <article>
+    <article className="shop-info">
       <h2>Manzuka Barbershop</h2>
-      <p>
-        <MapPin /> São Luís · MA
-      </p>
-      <p>
-        <Clock /> {time(g.start)} às {time(g.end)} · pausa {time(g.pause)}–
-        {time(g.resume)}
-      </p>
-      <a
-        href="https://www.google.com/maps/search/?api=1&query=Manzuka+Barbershop+São+Luís+MA"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Buscar no mapa ↗
-      </a>
-      {btn("WhatsApp", () => message("Número da unidade a confirmar"))}
+      {page === 15 && status}
+      <p><Clock /> {time(g.start)} às {time(g.end)} · pausa {time(g.pause)}–{time(g.resume)}</p>
+      <div className="contact-links">
+        <a href="https://www.google.com/maps/search/?api=1&query=Manzuka+Barbershop+São+Luís+MA" target="_blank" rel="noreferrer"><MapPin /> Maps</a>
+        <button onClick={() => message("Número do WhatsApp ainda não informado.")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 11.6a9 9 0 0 1-13.2 8L3 21l1.4-4.7A9 9 0 1 1 21 11.6Z"/><path fill="currentColor" stroke="none" d="M8 6.9c-.6 0-1.3.7-1.2 1.9.2 3.5 5.2 8.5 8.7 7.5.8-.2 1.4-1 1.3-1.9l-2.5-1.3-1.1 1c-1.5-.5-3-1.9-3.7-3.3l.9-1.1-1.2-2.8Z"/></svg> WhatsApp
+        </button>
+        <button onClick={() => message("Perfil do Instagram ainda não informado.")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.8" r="1" fill="currentColor" stroke="none"/></svg> Instagram</button>
+      </div>
     </article>
   );
+  function nextSlots() {
+    const upcoming = [];
+    for (let offset = 0; offset < g.limit && upcoming.length < 3; offset++) {
+      const dateKey = day(offset);
+      for (const minute of times) {
+        const serviceIndex = services.findIndex((_, serviceIndex) =>
+          team.some((_, barber) => free(db, dateKey, minute, barber, serviceIndex)));
+        if (serviceIndex < 0) continue;
+        upcoming.push(<button key={dateKey + minute} onClick={() => {
+          start(serviceIndex);
+          d = dateKey;
+          t = minute;
+          go(10);
+        }}><strong>{time(minute)}</strong><span>{offset ? date(dateKey) : "Hoje"} · {services[serviceIndex].name}</span></button>);
+        if (upcoming.length === 3) break;
+      }
+    }
+    return upcoming.length ? upcoming : <p>Nenhum horário disponível para agendamento.</p>;
+  }
   const sorted = rows
     .map((r, j) => ({ ...r, j }))
     .sort((a, b) => stamp(a.d, a.t) - stamp(b.d, b.t));
@@ -555,7 +577,7 @@ function App() {
         ) : (
           <>
             <section className="hero">
-              <small>SÃO LUÍS • MA</small>
+              {status}
               <h1>Seu corte,<br />no seu horário<span>.</span></h1>
               <button className="primary" onClick={() => start()}>Agendar horário ↗</button>
             </section>
@@ -570,6 +592,7 @@ function App() {
                 ))}
               </div>
             </section>
+            <section><h2>Próximos horários disponíveis</h2><div className="upcoming">{nextSlots()}</div></section>
             {info}
           </>
         );
@@ -643,7 +666,7 @@ function App() {
           <>
             {worker &&
               s >= 0 &&
-              pick("Cliente fictício", clients, c, (n) => (c = n))}
+              pick("Cliente", clients, c, (n) => (c = n))}
             {summary(entry(d, t, prof, s, c, 0, item))}
             <footer>
               {btn(
@@ -796,10 +819,10 @@ function App() {
       case 14:
         return (
           <>
-            <p>Conta de teste: {login}</p>
+            <p>{login}</p>
             {btn("Sair da conta", exitDemo)}
             {role === 2 && btn("Restaurar dados originais", () => {
-              if (confirm("Apagar alterações da demonstração?")) {
+              if (confirm("Restaurar os dados originais e descartar as alterações?")) {
                 db = seed();
                 repo.save(db);
                 exitDemo();
@@ -814,10 +837,6 @@ function App() {
       <main className="gate">
         <div className="cover">
           <img src="/logo.webp" alt="Manzuka Barbershop" />
-          <b>
-            <MapPin />
-            São Luís · MA
-          </b>
         </div>
         <div className="panel">
           <h1>Entrar na Manzuka</h1>
@@ -835,10 +854,6 @@ function App() {
             {error && <p role="alert">{error}</p>}
             <button className="primary" type="submit">Entrar</button>
           </form>
-          <details><summary>Ver contas de teste</summary>
-            {accounts.map(account => <p key={account.email}><strong>{account.label}</strong><br/>
-              {account.email}<br/>Senha: {account.password}</p>)}
-          </details>          <aside>Ambiente de teste · Reservas fictícias</aside>
         </div>
       </main>
     );
@@ -848,12 +863,11 @@ function App() {
         <img src="/logo.webp" alt="Manzuka Barbershop" />
         {!worker && page === 0 && <div className="landing-links"><a href="#top">Início</a><a href="#servicos">Serviços</a><button onClick={() => go(15)}>Localização</button></div>}
         {!worker && page === 0 && <button className="bookings" aria-label="Meus agendamentos" onClick={() => go(2)}><CalendarDays/><span>Meus agendamentos</span></button>}
-        <button aria-label="Menu da demonstração" onClick={() => go(14)}>
-          <Menu /><span className="demo-label">Demo · {["Cliente", "Barbeiro", "Admin"][role]}</span>
+        <button aria-label="Menu da conta" onClick={() => go(14)}>
+          <Menu />
         </button>
       </header>
       <main>
-        <aside>Protótipo demonstrativo · Dados e reservas fictícios</aside>
         {(page > 0 || worker) && (
           <h1>
             {page > 0 && (

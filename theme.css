@@ -2,16 +2,16 @@
 @import "@fontsource/oswald/600.css";
 @import "./style.css";
 :root {
-  --paper: #f7f4ec;
-  --panel: #fffefa;
-  --line: #dedacf;
-  --ink: #203631;
-  --muted: #59665e;
+  --paper: #18181a;
+  --panel: #202023;
+  --line: #404045;
+  --ink: #faf8f2;
+  --muted: #c4c3bf;
   --gold: #ffc439;
-  --ochre: #85500a;
+  --ochre: #ffc439;
   background: var(--paper);
   color: var(--ink);
-  color-scheme: light;
+  color-scheme: dark;
   font:
     16px "Manrope Variable",
     sans-serif;
@@ -33,7 +33,7 @@ footer {
   border-color: var(--line);
 }
 header {
-  background: var(--ink);
+  background: #090909;
   height: 70px;
 }
 header img {
@@ -64,12 +64,12 @@ h3,
   color: var(--ochre);
 }
 i {
-  background: #fff1c9;
+  background: #383020;
 }
 .hero {
   color: white;
   border-radius: 16px;
-  background-color: #203631;
+  background-color: #faf8f2;
   background-image:
     linear-gradient(90deg, #203631 29%, #20363199 49%, transparent 82%),
     url(/shop.webp);
@@ -133,8 +133,8 @@ nav button {
   font-size: 10px;
 }
 nav .current {
-  background: #ffedbc;
-  color: #563900;
+  background: #382f1d;
+  color: #ffc439;
 }
 @media (min-width: 1050px) {
   nav {
@@ -146,7 +146,7 @@ nav .current {
 }
 @media (hover: hover) {
   button:hover:not(:disabled):not(.primary):not(.active) {
-    background: #f9edcd;
+    background: #333136;
     color: var(--ink);
   }
   button.primary:hover {
@@ -154,10 +154,10 @@ nav .current {
   }
 }
 .metrics article:nth-child(1) {
-  background: #ffd569;
+  background: #312b1e;
 }
 .metrics article:nth-child(2) {
-  background: #dfece3;
+  background: #26262a;
 }
 .metrics strong {
   font: 600 32px Oswald;
@@ -174,8 +174,8 @@ nav .current {
   position: relative;
   isolation: isolate;
   background:
-    linear-gradient(90deg, #12291eda, transparent 88%),
-    url(/pole.webp) center 38% / cover;
+    linear-gradient(90deg, #080808b3, transparent 88%),
+    url(/hero.jpg) center 38% / cover;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -328,13 +328,13 @@ body:has(.landing-header) {
 .landing-header + main > aside { order: 2; color: #bbb; }
 .landing-header + main .hero {
   margin-inline: calc(-1 * var(--gutter));
-  padding: clamp(45px,5vw,78px) var(--gutter);
+  padding: clamp(18px,2.2vw,34px) var(--gutter);
   border-radius: 0;
   background: linear-gradient(90deg,#080808 23%,#080808de 40%,transparent 67%), url(/hero.jpg) right center / auto 110% no-repeat, #080808;
 }
 .hero small { letter-spacing: .16em; font-weight: 800; }
-.landing-header + main .hero h1 { text-transform: none; font-size: clamp(54px,6vw,94px); line-height: 1.02; color: white; }
-.landing-header + main .hero button { background: #ffc439; color: #111; font-size: 19px; padding-inline: 26px; }
+.landing-header + main .hero h1 { text-transform: none; font-size: clamp(40px,4.3vw,62px); line-height: 1.02; color: white; }
+.landing-header + main .hero button { background: #ffc439; color: #111; min-height: 44px; font-size: 15px; padding-inline: 17px; }
 #servicos { padding-block: 22px; }
 #servicos h2 { font: 800 clamp(24px,2.6vw,38px) "Manrope Variable",sans-serif; margin: 0 0 14px; }
 .service-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
@@ -354,13 +354,26 @@ body:has(.landing-header) nav .current { color: #ffc439; }
   .landing-header { height: 58px; }
   .landing-header button { border: 0; }
   .landing-header + main .hero {
-    padding-top: clamp(205px,60vw,370px);
+    padding-top: clamp(80px,25vw,145px);
     padding-bottom: 16px;
     background: linear-gradient(0deg,#080808 0%,#080808d9 19%,transparent 58%), url(/hero.jpg) 63% top / auto 86% no-repeat,#080808;
   }
-  .landing-header + main .hero h1 { font-size: clamp(42px,10vw,64px); margin: 6px 0 18px; }
-  .landing-header + main .hero button { width: 100%; }
+  .landing-header + main .hero h1 { font-size: clamp(35px,8vw,47px); margin: 6px 0 18px; }
+  .landing-header + main .hero button { width: fit-content; }
   .service-grid { grid-template-columns: 1fr; gap: 9px; }
   .service-grid img { width: 65px; height: 52px; }
 }
 .landing-header + main > article { color: var(--ink); }
+
+.shop-status { display:inline-flex; align-items:center; gap:8px; padding:4px 10px; border-radius:20px; background:#252529; color:#eee; font-size:13px; font-weight:700; }
+.hero .shop-status { color:#eee; }
+.shop-status::before { content:""; width:8px; height:8px; border-radius:50%; background:#aaa; }
+.shop-status.open::before { background:#79ce8e; }
+.contact-links,.upcoming { display:flex; flex-wrap:wrap; gap:8px; }
+.contact-links :is(a,button),.upcoming button { margin:0; width:auto; color:var(--ink); text-decoration:none; }
+.contact-links svg,.upcoming strong { color:var(--gold); }
+.upcoming button { flex:1 1 155px; align-items:flex-start; flex-direction:column; }
+.upcoming span { font-size:13px; color:var(--muted); }
+.shop-info { margin-top:20px; }
+.gate input { background:var(--panel); }
+.gate [role=alert] { color:#ffb2a7; }
