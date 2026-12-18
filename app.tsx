@@ -30,7 +30,7 @@ import {
   seed,
   repo,
   busy,
-  free,
+  free, priceText, duration, lunchAllowed,
   Row,
 } from "./data";
 
@@ -96,6 +96,7 @@ const accounts = [
   { label: "Cliente", email: "cliente@manzuka.test", password: "Cliente123!" },
   { label: "Barbeiro", email: "barbeiro@manzuka.test", password: "Barbeiro123!" },
   { label: "Administrador", email: "admin@manzuka.test", password: "Admin123!" },
+  { label: "Francisco", email: "francisco@manzuka.test", password: "Francisco123!" },
 ];
 let signedIn = false;
 function App() {
@@ -173,10 +174,10 @@ function App() {
         {date(r.d)} • {time(r.t)} – {time(r.t + r.len)}
       </small>
       <h2>{r.name}</h2>
-      {team[r.p]?.name} · {r.len} min
+      {team[r.p]?.name} · {duration(r)}
       {r.s >= 0 && (
         <p>
-          R$ {r.price} · Pagamento presencial
+          {priceText(r)} · Pagamento presencial
           <br />
           {clients[r.c]}
         </p>
@@ -254,6 +255,7 @@ function App() {
         <button
           className="row"
           key={i}
+          disabled={!v.len}
           onClick={() => {
             if (s === -3 && !worker) {
               s = i;
@@ -267,10 +269,10 @@ function App() {
           <span>
             {v.name}
             <sub>
-              {v.len} min{page === 1 && " · " + v.desc}
+              {duration(v)}{page === 1 && " · " + v.desc}
             </sub>
           </span>
-          R$ {v.price}
+          {priceText(v)}
           <ChevronRight />
         </button>
       ),
@@ -278,7 +280,7 @@ function App() {
   const people = team.map(
     (v, i) =>
       v.on &&
-      (role !== 1 || i === 0) &&
+      (role !== 1 || i === p) &&
       (page !== 9 || v.skills.includes(s)) && (
         <button
           className="row"
@@ -307,14 +309,13 @@ function App() {
       ),
   );
   const minute = Math.floor((Date.now() - stamp(day(), 0)) / 60000);
-  const isOpen = day() !== g.holiday && minute >= g.start && minute < g.end &&
-    (minute < g.pause || minute >= g.resume);
+  const isOpen = day() !== g.holiday && minute >= g.start && minute < g.end;
   const status = <span className={"shop-status" + (isOpen ? " open" : "")}>{isOpen ? "Aberto agora" : "Fechado agora"}</span>;
   const info = (
     <article className="shop-info">
       <h2>Manzuka Barbershop</h2>
       {page === 15 && status}
-      <p><Clock /> {time(g.start)} às {time(g.end)} · pausa {time(g.pause)}–{time(g.resume)}</p>
+      <p><Clock /> {time(g.start)} às {time(g.end)}</p>
       <div className="contact-links">
         <a href="https://www.google.com/maps/search/?api=1&query=Manzuka+Barbershop+São+Luís+MA" target="_blank" rel="noreferrer"><MapPin /> Maps</a>
         <button onClick={() => message("Número do WhatsApp ainda não informado.")}>
@@ -325,6 +326,16 @@ function App() {
     </article>
   );
   const homeService = services[preferred]?.on ? preferred : services.findIndex(v => v.on);
+  const serviceGrid = (featured:boolean) => (
+              <div className="service-grid">
+                {services.map((v, i) => v.on && v.featured === featured && (
+                  <button key={i} aria-pressed={homeService === i} onClick={() => setPreferred(i)}>
+                    <img alt="" src={"/" + (["corte", "barba", "combo"][i] || "corte") + ".jpg"} />
+                    <span>{v.name}<sub>{duration(v)} · {priceText(v)}</sub></span>{homeService === i && <Check aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+  );
   function nextSlots() {
     const upcoming = [];
     for (let offset = 0; offset < 60 && upcoming.length < 3; offset++) {
@@ -352,6 +363,7 @@ function App() {
   const card = (r: (typeof sorted)[number]) => (
     <button
       key={r.j}
+      data-state={r.status === 4 ? "blocked" : r.status === 0 ? "booked" : "history"}
       className="row"
       onClick={() => {
         selected = r.j;
@@ -363,7 +375,7 @@ function App() {
         {worker && r.s >= 0 ? clients[r.c] + " · " : ""}
         {r.name}
         <sub>
-          {date(r.d)} · {team[r.p].name} · {r.len} min
+          {date(r.d)} · {team[r.p].name} · {duration(r)}{r.s >= 0 && " · " + priceText(r)}
         </sub>
         <sub>{states[r.status]}</sub>
       </span>
@@ -411,7 +423,7 @@ function App() {
       </select>
     </label>
   );
-  const chooser = role === 1 ? <p>{team[0].name}</p> : pick(
+  const chooser = role === 1 ? <p>{team[p]?.name}</p> : pick(
     "Profissional",
     team.map((a) => a.name),
     p,
@@ -429,7 +441,7 @@ function App() {
           day() !== g.holiday &&
           v >= team[i].start &&
           v < team[i].end &&
-          (v < g.pause || v >= g.resume),
+          lunchAllowed(db, day(), i, v, v + 1),
       )
       .map((v) =>
         today.some((r) => busy(r) && r.p === i && r.t <= v && v < r.t + r.len),
@@ -443,10 +455,12 @@ function App() {
     }
   }
   const names: Record<string, string> = {
+    featured:"Serviço em destaque", estimated:"Duração estimada (a confirmar)", from:"Preço a partir de",
+    lunchStart:"Início do almoço", lunchEnd:"Fim do almoço",
     name: "Nome",
     desc: "Descrição",
     price: "Preço (R$)",
-    len: "Duração (min)",
+    len: "Duração em minutos (0 = a confirmar)",
     start: "Início",
     end: "Fim",
     pause: "Início da pausa",
@@ -464,7 +478,7 @@ function App() {
         onSubmit={(e) => {
           e.preventDefault();
           if (
-            draft.start >= draft.end ||
+            draft.start >= draft.end || draft.lunchStart > draft.lunchEnd ||
             draft.pause > draft.resume ||
             (draft.name !== undefined && !draft.name.trim())
           )
@@ -474,14 +488,14 @@ function App() {
           save(page);
         }}
       >
-        {Object.keys(draft).map((k) => {
-          const type = ["start", "end", "pause", "resume"].includes(k)
+        {Object.keys(draft).filter(k => page !== 8 || !["pause","resume"].includes(k)).map((k) => {
+          const type = ["start", "end", "pause", "resume","lunchStart","lunchEnd"].includes(k)
             ? "time"
             : k === "holiday"
               ? "date"
               : typeof draft[k] === "number"
                 ? "number"
-                : k === "on"
+                : typeof draft[k] === "boolean"
                   ? "checkbox"
                   : "text";
           return k === "skills" ? (
@@ -508,11 +522,11 @@ function App() {
               {names[k]}
               <input
                 type={type}
-                required={!["on", "holiday", "desc"].includes(k)}
-                min={k === "step" ? 5 : k === "len" ? 1 : 0}
+                required={type !== "checkbox" && !["on", "holiday", "desc"].includes(k)}
+                min={k === "step" ? 5 : 0}
                 max={k === "step" ? 180 : undefined}
                 defaultChecked={type === "checkbox" ? draft[k] : undefined}
-                defaultValue={type === "time" ? time(draft[k]) : draft[k]}
+                defaultValue={type === "checkbox" ? undefined : type === "time" ? time(draft[k]) : draft[k]}
                 onChange={(e) => {
                   const v = e.target.value;
                   draft[k] =
@@ -543,11 +557,40 @@ function App() {
     selected = -1;
     s = 0;
     t = -1;
-    role = i;
-    p = i === 1 ? 0 : -1;
+    role = i === 3 ? 1 : i;
+    p = role === 1 ? (i === 3 ? 1 : 0) : -1;
     d = day();
     filter = -1;
     go(0);
+  }
+  function lunchPanel(i:number) {
+    const person = team[i];
+    const key = d + ":" + i;
+    const toggle = (start:number,end:number) => {
+      const fresh = repo.load();
+      const released = new Set(fresh.releases[key] || []);
+      const closing = lunchAllowed(fresh,d,i,start,end);
+      for(let m=start;m<end;m++) {
+        if (closing) released.delete(m); else released.add(m);
+      }
+      fresh.releases[key] = [...released];
+      repo.save(fresh);
+      db = fresh;
+      update();
+    };
+    if (person.lunchEnd <= person.lunchStart) return null;
+    const all = lunchAllowed(db,d,i,person.lunchStart,person.lunchEnd);
+    return <article className="lunch-panel"><h3>Almoço · {time(person.lunchStart)} – {time(person.lunchEnd)}</h3>
+      <p>{person.name} · {date(d)}</p>
+      <button disabled={d < day()} onClick={() => toggle(person.lunchStart,person.lunchEnd)}>{all ? "Fechar intervalo inteiro" : "Liberar intervalo inteiro"}</button>
+      <details><summary>Horários específicos · opção em avaliação</summary>
+        {range(person.lunchStart,person.lunchEnd,g.step).map(start => {
+          const end = Math.min(start+g.step,person.lunchEnd);
+          const released = lunchAllowed(db,d,i,start,end);
+          return <button key={start} disabled={d < day()} className={released ? "active" : ""} aria-pressed={released} onClick={() => toggle(start,end)}>
+            {time(start)} – {time(end)} · {released ? "Liberado" : "Fechado"}</button>;
+        })}
+      </details></article>;
   }
   function view() {
     switch (page) {
@@ -561,7 +604,7 @@ function App() {
               {next ? <>
                 <h2>{clients[next.c]}</h2>
                 <strong>{time(next.t)} – {time(next.t + next.len)}</strong>
-                <p>{date(next.d)} · {next.name} · {next.len} min{role === 2 && " · " + team[next.p].name}</p>
+                <p>{date(next.d)} · {next.name} · {duration(next)} · {priceText(next)}{role === 2 && " · " + team[next.p].name}</p>
                 {btn("Ver detalhes", () => { selected = next.j; go(16); })}
               </> : <p>Nenhum atendimento agendado para os próximos horários.</p>}
             </article>
@@ -608,19 +651,14 @@ function App() {
             </section>
             <section id="servicos" className="booking-panel">
               <h2>Escolha os serviços</h2>
-              <div className="service-grid">
-                {services.map((v, i) => v.on && (
-                  <button key={i} aria-pressed={homeService === i} onClick={() => setPreferred(i)}>
-                    <img alt="" src={"/" + (["corte", "barba", "combo"][i] || "corte") + ".jpg"} />
-                    <span>{v.name}<sub>{v.len} min · R$ {v.price}</sub></span>{homeService === i && <Check aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
+              {serviceGrid(true)}
+              <details><summary>Outros serviços</summary>{serviceGrid(false)}</details>
             </section>
             <section className="booking-panel"><h2>Horários disponíveis</h2>
-              {homeService >= 0 && <p>{services[homeService].name} · {services[homeService].len} minutos</p>}
-              <div className="upcoming">{nextSlots()}</div>
-              {homeService >= 0 && btn("Ver outras datas e profissionais", () => start(homeService), "more-times")}
+              {homeService >= 0 && <p>{services[homeService].name} · {duration(services[homeService])} · {priceText(services[homeService])}</p>}
+              {services[homeService]?.desc && <p>{services[homeService].desc}</p>}
+              <div className="upcoming">{homeService >= 0 && !services[homeService].len ? <p>Agendamento após avaliação da duração.</p> : nextSlots()}</div>
+              {services[homeService]?.len > 0 && btn("Ver outras datas e profissionais", () => start(homeService), "more-times")}
             </section>
             {info}
           </>
@@ -629,7 +667,8 @@ function App() {
         return (
           <>
             {s === -3 && <p>Com {team[p]?.name}</p>}
-            {catalog}
+            {catalog.filter((_, i) => services[i].featured)}
+            <details><summary>Outros serviços</summary>{catalog.filter((_, i) => !services[i].featured)}</details>
           </>
         );
       case 9:
@@ -650,7 +689,7 @@ function App() {
         return (
           <>
             <p>
-              {item.name} · {item.len} min ·{" "}
+              {item.name} · {duration(item)} ·{" "}
               {team[p]?.name || "Qualquer profissional"}
             </p>
             {calendar}
@@ -750,6 +789,7 @@ function App() {
               return (
                 <div className="agenda-timeline" key={i}>
                   <h2>{team[i].name}</h2>
+                  {lunchPanel(i)}
                   {[...new Set([...times, ...a.map((x) => x.t)])]
                     .sort((a, b) => a - b)
                     .map((v) => (

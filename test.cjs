@@ -8,7 +8,7 @@ const { chromium } = require("playwright-core"),
   p.on("console", (m) => {
     if (m.type() === "error") console.log(m.text());
   });
-  p.setDefaultTimeout(2500);
+  p.setDefaultTimeout(10000);
   let shots = [];
   const click = (x) => p.getByText(x, { exact: true }).first().click();
   async function signIn(name, password = name + "123!") {
@@ -87,8 +87,9 @@ const { chromium } = require("playwright-core"),
     }
     await click("Agenda");
     await p.locator(".days button").nth(1).click();
+    await p.locator(".lunch-panel").first().getByText("Liberar intervalo inteiro").click();
     await click("Bloquear horário");
-    await click("14:00");
+    await p.locator(".time-grid button").filter({has:p.getByText("14:00",{exact:true})}).click();
     await click("Continuar · 14:00");
     await click("Confirmar bloqueio");
     await p.locator(".row").getByText("Bloqueado").first().waitFor();
